@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ofim"
+version = "1.0"
+description = "Host file integrity monitor — builds HMAC-signed baseline snapshots (size, mode, owner/group, mtime, SHA-256/512/BLAKE2) of a tree, compares the live tree to detect added/removed/modified/moved files with a suspicious-change rule engine, keeps a change-history journal, runs a posture audit and exports TXT/MD/JSON/CSV/SARIF"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "GPL-3.0" }
+authors = [{ name = "khaled.s.haddad" }]
+keywords = ["fim", "integrity", "baseline", "hash", "hmac", "monitor", "tripwire", "owlsec"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+    "Topic :: System :: Monitoring",
+]
+
+[project.urls]
+Homepage = "https://owlsec.org"
+
+[project.scripts]
+OFim = "ofim.entry_point:main"
+
+[tool.setuptools]
+packages = ["ofim"]

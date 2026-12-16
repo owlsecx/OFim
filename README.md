@@ -1,92 +1,95 @@
-# 🦉 OFim
+<h1 align="center">🦉 OFim</h1>
+
+<p align="center"><b>Host File Integrity Monitor</b><br/>
+HMAC-signed baselines · SHA-256 / SHA-512 / BLAKE2 · change detection · rules · history · reports</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0c10?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Category-OForensics-blue?style=flat-square"/>
-  <img src="https://img.shields.io/badge/License-Source_by_2027-red?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Part%20of-OwlSec%20Toolkit-7b5ea7?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Version-1.0.0-cyan?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Python-3.8%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
-> **OFim** — Host File Integrity Monitor
+<p align="center">
+  <a href="https://github.com/owlsecx/OFim/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://owlsec.org"><b>owlsec.org</b></a>
+</p>
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY** — Use only on systems you own or have explicit written permission to test. Unauthorised use is illegal.
-
----
+> ⚠️ **AUTHORISED USE ONLY.** A file-integrity monitor for systems you administer.
 
 ## 📌 Overview
 
-OFim — Host File Integrity Monitor. It provides baseline engine — walks chosen directories and records hash, size, mode, uid/gid, owner/group, mtime, ctime, inode, nlink, device, symlink target. Built-in demo/self-test paths and severity gates help validate detections without touching production when those flags are used.
+> 🔓 Fully open source (GNU GPL-3.0) · pure Python standard library · no runtime dependencies.
 
----
+OFim is a host file-integrity monitor. It builds a baseline snapshot of a
+filesystem tree — size, mode, owner/group, mtime and a content hash (SHA-256 /
+SHA-512 / BLAKE2) per file — and signs the snapshot with HMAC so it is
+tamper-evident. It then compares the live tree against a baseline to detect
+added, removed, modified and moved files and metadata changes, runs a
+suspicious-change rule engine (e.g. a new setuid binary, a changed authorized_keys),
+keeps a change-history journal, runs a posture audit on a snapshot, and exports
+TXT / Markdown / JSON / CSV / SARIF reports.
+
+## 💭 Why I built this
+
+Tripwire/AIDE are great but heavy to set up. I wanted a single dependency-free
+script that takes a signed baseline of a directory, tells me exactly what changed
+since — with severity, not just a diff — and flags the changes that actually
+matter (new setuid, world-writable config, modified `authorized_keys`), with the
+baseline HMAC-signed so a tamperer can't quietly rewrite it.
 
 ## ✨ Features
 
-- Baseline engine — walks chosen directories and records hash, size, mode, uid/gid, owner/group, mtime, ctime, inode, nlink, device, symlink target
-- Hash algorithms — SHA-256, SHA-512, SHA3-256, BLAKE2b, BLAKE2s (streaming, size-capped)
-- HMAC-SHA256 baseline signature with a private key stored in ~/OFim/hmac.key (0600) — tamper detection
-- Compare engine — added / removed / modified / permission / ownership / type / inode / symlink retarget / metadata-only change classification
-- Suspicious-change rules — new SUID/SGID, world- writable, /etc, /bin, /sbin, cron, systemd units, authorized_keys, sudoers, PAM, ld.so.preload, PATH binaries, hidden executables, kernel modules
-- Severity model with configurable floor + --fail-on
+- **Baseline snapshots** — size, mode, owner/group, mtime, content hash
+- **Hashing** — SHA-256 / SHA-512 / BLAKE2 (`--hash-algo`)
+- **HMAC-signed**, tamper-evident snapshots (`--key-file`)
+- **Compare** — added / removed / modified / moved + metadata changes
+- **Suspicious-change rule engine** with severity
+- **Change-history journal**, **posture audit** of a snapshot
+- **Baseline operations** — accept, archive, re-sign, inspect
+- Single-file tools, directory walker with limits
+- **Exports** — TXT / Markdown / JSON / CSV / SARIF, `--fail-on` CI gate
+- Interactive menu-driven TUI and a non-interactive CLI
+  (`--add`, `--verify`, `--accept`, `--expect`)
 
----
+## 📥 Install
 
-## ⚙️ Requirements
-
-- **Linux**
-- **No Python installation needed** — runs as a standalone executable
-
----
+```bash
+git clone https://github.com/owlsecx/OFim.git
+cd OFim
+pip install .          # installs the `OFim` command
+# or: python3 -m ofim
+```
 
 ## 🚀 Usage
 
 ```bash
-./OFim                                     # interactive menu
-./OFim demo
-./OFim init -p /etc -p /bin
-./OFim check --min-severity medium
-./OFim --help
+OFim                                         # interactive menu
+OFim --demo                                  # sandboxed sample tree
+OFim --add /etc --key-file ~/.ofim.key       # build a signed baseline
+OFim --verify /etc --key-file ~/.ofim.key    # compare live tree vs baseline
+OFim --verify /etc --format sarif --fail-on high
+OFim --add /etc --hash-algo sha512 | --accept | --version
 ```
 
----
+## 🗂️ Project layout
+
+A Python package (`ofim/`): `identity_constants`, `colour_design_system`,
+`session_state`, `banner`, `ui_primitives`, `config`, `severity_model`,
+`owner_group`, `hashing_engine`, `walker`, `hmac_key`, `baseline_storage`,
+`rule_engine`, `compare_engine`, `posture_audit`, `history_journal`,
+`change_desc`, `rendering`, `exports`, `save_clipboard`, `baseline_ops`,
+`single_file_tools`, `demo_selftest`, `interactive_modules`, `main_menu`,
+`cli_non_interactive_mode` and `entry_point`.
 
 ## 📦 Part of OwlSec Toolkit
 
-This tool is part of the **OwlSec** suite — a collection of 275+ security and privacy tools.
-
-🔗 [owlsec.org](https://owlsec.org)
-
----
+275+ original security and privacy tools — [owlsec.org](https://owlsec.org).
 
 ## ©️ License
 
-© 2026 Owlsec LLC. All rights reserved — source will be published by 1 January 2027.
-
-*Tools are distributed as pre-built executables until their source is published, by 1 January 2027 at the latest.*
-
----
-
-## 🔍 Verification & Transparency
-
-This tool is a pre-built executable until its source is published. These files let you see exactly what is inside it,
-without the source:
-
-- [`SBOM.cdx.json`](SBOM.cdx.json) — CycloneDX inventory: SHA-256 of this
-  binary, bundled CPython version, and every bundled library with its exact
-  version and license. Feed it to Grype, Trivy or Dependency-Track to audit
-  our dependencies for CVEs yourself.
-- [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) — the full license text
-  of every third-party component, extracted from this binary.
-
-**No telemetry, no analytics, no licence check-in.** This tool does not phone
-home. Verify that claim yourself:
-
-```bash
-sudo strace -f -e trace=network ./OFim --help   # watch every network call
-firejail --net=none ./OFim --help               # deny the network entirely
-```
-
-Release signing, GPL compliance and vulnerability reporting:
-[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+© 2026 Khaled.s.Haddad / Owlsec LLC — [GNU GPL-3.0](LICENSE).

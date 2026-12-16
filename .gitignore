@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# OFim baselines / reports (written under ~/OFim)
+/OFim/
+
+# compiled binary
+OFim
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OFim
+GenericName=Host File Integrity Monitor
+Comment=Host file integrity monitor — HMAC-signed baselines, SHA-256/512/BLAKE2 hashing, change detection, suspicious-change rules, history journal and TXT/MD/JSON/CSV/SARIF reports
+Exec=x-terminal-emulator -e bash -c "sudo OFim; echo; read -n1 -r -p 'Press any key to close...'"
+Icon=/usr/share/icons/Owl.png
+Terminal=false
+Categories=OForensics;
+Keywords=OFim;owlsec;fim;integrity;baseline;hash;hmac;monitor;tripwire;
+StartupNotify=true

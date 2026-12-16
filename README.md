@@ -19,7 +19,7 @@ HMAC-signed baselines · SHA-256 / SHA-512 / BLAKE2 · change detection · rules
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY.** A file-integrity monitor for systems you administer.
+> ⚠️ **AUTHORISED USE ONLY** — A file-integrity monitor for systems you administer. Unauthorised use is illegal.
 
 ## 📌 Overview
 
@@ -55,6 +55,12 @@ baseline HMAC-signed so a tamperer can't quietly rewrite it.
 - **Exports** — TXT / Markdown / JSON / CSV / SARIF, `--fail-on` CI gate
 - Interactive menu-driven TUI and a non-interactive CLI
   (`--add`, `--verify`, `--accept`, `--expect`)
+
+## ⚙️ Requirements
+
+- **Linux**
+- Prebuilt binary: nothing else needed
+- From source: Python 3.8+, standard library only
 
 ## 📥 Install
 

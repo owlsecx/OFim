@@ -8,7 +8,7 @@ version = "1.0"
 description = "Host file integrity monitor — builds HMAC-signed baseline snapshots (size, mode, owner/group, mtime, SHA-256/512/BLAKE2) of a tree, compares the live tree to detect added/removed/modified/moved files with a suspicious-change rule engine, keeps a change-history journal, runs a posture audit and exports TXT/MD/JSON/CSV/SARIF"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "GPL-3.0" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "khaled.s.haddad" }]
 keywords = ["fim", "integrity", "baseline", "hash", "hmac", "monitor", "tripwire", "owlsec"]
 classifiers = [

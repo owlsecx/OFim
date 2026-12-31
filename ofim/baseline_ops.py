@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .colour_design_system import plain
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -28,7 +29,10 @@ def archive_baseline(path: Path) -> Optional[Path]:
     try:
         _ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
         ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-        dst = _ARCHIVE_DIR / f"{path.stem}.{ts}.json"
+        dst, n = _ARCHIVE_DIR / f"{path.stem}.{ts}.json", 1
+        while dst.exists():                     # two within one second
+            n += 1
+            dst = _ARCHIVE_DIR / f"{path.stem}.{ts}-{n}.json"
         shutil.copy2(path, dst)
         os.chmod(dst, 0o600)
         return dst
@@ -88,15 +92,16 @@ def accept_paths(res: Dict[str, Any], paths: List[str], key: Optional[bytes] = N
     return 0
 
 def resign_baseline(path: Path, key: Optional[bytes] = None, force: bool = False) -> Tuple[bool, str]:
-    """Re-sign a baseline with the current key. Refuses tampered files unless force."""
+    """Re-sign a baseline with the current key. Only one that verifies, unless force:
+    a new signature would make a forged baseline look right."""
     try:
         doc = read_baseline(path)
     except BaselineError as e:
         return False, str(e)
     key = key or load_key(create=True)
     status, msg = verify_doc(doc, key)
-    if status == "tampered" and not force:
-        return False, "refusing to re-sign a tampered baseline (use force)"
+    if status != "valid" and not force:
+        return False, f"refusing to sign it: {msg} (look at it first, then use force)"
     if write_baseline(doc, path, key):
         return True, f"re-signed (was {status})"
     return False, "write failed"
@@ -121,7 +126,7 @@ def render_baseline_info(doc: Dict[str, Any], path: Path, key: Optional[bytes]) 
           + (f"   updated {iso_to_local(doc['updated'])}" if doc.get("updated") else ""))
     print(f"  │ Host/User  : {doc.get('host')} / {doc.get('user')} (euid {doc.get('euid')})")
     print(f"  │ Algorithm  : {doc.get('algo')}  — {HASH_ALGOS.get(doc.get('algo', ''), '?')}")
-    print(f"  │ Roots      : {', '.join(doc.get('roots', []))}")
+    print(f"  │ Roots      : {plain(', '.join(doc.get('roots', [])))}")
     if doc.get("root_prefix"):
         print(f"  │ Root prefix: {doc['root_prefix']}")
     print(f"  │ Excludes   : {len(doc.get('excludes', []))} pattern(s)")

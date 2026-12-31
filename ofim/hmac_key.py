@@ -9,7 +9,7 @@ import stat
 
 from .config import _KEY_FILE
 from .hashing_engine import perm_octal
-from .ui_primitives import err
+from .ui_primitives import err, warn
 from . import session_state as state
 
 # ═══════════════════════════════════════════════════════════════
@@ -32,13 +32,19 @@ def load_key(create: bool = True) -> Optional[bytes]:
     kp = key_path()
     try:
         if kp.is_file():
+            good, why = key_file_perms_ok()
+            if not good:
+                warn(f"HMAC key: {why}")
             raw = kp.read_text(encoding="utf-8").strip()
+            if not raw:
+                err(f"HMAC key {kp} is empty")
+                return None
             if raw:
                 try:
                     return bytes.fromhex(raw)
                 except ValueError:
                     return raw.encode("utf-8")
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         err(f"Cannot read HMAC key {kp}: {e}")
         return None
     if not create:

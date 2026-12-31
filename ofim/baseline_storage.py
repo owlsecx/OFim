@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .config import HASH_ALGOS
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import hashlib
@@ -27,7 +28,7 @@ BASELINE_SCHEMA = 1
 def _canonical(doc: Dict[str, Any]) -> bytes:
     body = {k: v for k, v in doc.items() if k != "signature"}
     return json.dumps(body, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False).encode("utf-8")
+                      ensure_ascii=False).encode("utf-8", "surrogatepass")
 
 def sign_doc(doc: Dict[str, Any], key: Optional[bytes]) -> Dict[str, Any]:
     if not key:
@@ -42,7 +43,7 @@ def verify_doc(doc: Dict[str, Any], key: Optional[bytes]) -> Tuple[str, str]:
     """Return (status, message). status ∈ valid|tampered|unsigned|wrong_key|nokey."""
     sig = doc.get("signature") or {}
     if not isinstance(sig, dict) or sig.get("alg") in (None, "none") or not sig.get("mac"):
-        return "unsigned", "baseline carries no HMAC signature"
+        return "unsigned", "the HMAC signature is missing — OFim always writes one, so it was taken out"
     if not key:
         return "nokey", "no HMAC key available to verify the signature"
     if sig.get("key_id") != key_id(key):
@@ -52,6 +53,9 @@ def verify_doc(doc: Dict[str, Any], key: Optional[bytes]) -> Tuple[str, str]:
     if hmac.compare_digest(expect, str(sig.get("mac", ""))):
         return "valid", f"HMAC-SHA256 verified (key {key_id(key)})"
     return "tampered", "HMAC mismatch — baseline content was altered after signing"
+
+# what a check against such a baseline cannot be relied on for
+UNTRUSTED = ("tampered", "wrong_key", "unsigned", "nokey")
 
 _SIG_COLOR = {"valid": C.GREEN, "tampered": C.RED + C.BOLD, "unsigned": C.ORANGE,
               "wrong_key": C.RED, "nokey": C.ORANGE}
@@ -115,9 +119,9 @@ def write_baseline(doc: Dict[str, Any], path: Path, key: Optional[bytes] = None)
     tmp = path.with_name(path.name + ".tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(doc, f, indent=1, sort_keys=True, ensure_ascii=False)
+            json.dump(doc, f, indent=1, sort_keys=True)    # names that are no UTF-8 survive as \\udcXX
         os.replace(tmp, path)
         try:
             os.chmod(path, 0o600)
@@ -144,12 +148,14 @@ def read_baseline(path: Path) -> Dict[str, Any]:
         raise BaselineError(f"baseline not found: {path}")
     except PermissionError:
         raise BaselineError(f"permission denied reading {path}")
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, RecursionError) as e:
         raise BaselineError(f"cannot parse baseline {path}: {e}")
     if not isinstance(doc, dict) or doc.get("format") != BASELINE_FORMAT:
         raise BaselineError(f"{path} is not an OFim baseline")
     if not isinstance(doc.get("entries"), dict):
         raise BaselineError(f"{path} has no entries table (corrupted?)")
+    if not all(isinstance(e, dict) for e in doc["entries"].values()) or not isinstance(doc.get("roots"), list) or doc.get("algo") not in HASH_ALGOS:
+        raise BaselineError(f"{path} is damaged")
     return doc
 
 def list_baselines() -> List[Dict[str, Any]]:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .config import CONFIG_PROBLEMS
 import sys
 import time
 
@@ -54,6 +55,10 @@ _DISPATCH = {
 
 def main_menu() -> None:
     ensure_dirs()
+    for problem in CONFIG_PROBLEMS:
+        warn(problem)
+    if CONFIG_PROBLEMS:
+        pause()
     while True:
         clear(); banner()
         for key, clr, label, desc in _MENU_ITEMS:
@@ -72,10 +77,8 @@ def main_menu() -> None:
                 fn()
             except KeyboardInterrupt:
                 warn("Operation cancelled.")
-            except EOFError:
-                print()
-            except Exception as e:
-                err(f"Unexpected error: {e}")
+            except OSError as e:
+                err(str(e))
             pause()
         else:
             err(f"Unknown option '{choice}'.")

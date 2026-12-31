@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from .colour_design_system import plain
 from typing import Any, Dict, List, Optional
 import fnmatch
 import os
 import re
+import stat
 
 from .colour_design_system import C, color
 from .config import HASH_ALGOS
@@ -25,6 +27,8 @@ def multi_hash(path: str) -> Dict[str, Optional[str]]:
         return {"error": e.strerror or str(e)}
     try:
         with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                return {"error": "not a regular file"}
             while True:
                 b = f.read(_CHUNK)
                 if not b:
@@ -54,12 +58,10 @@ def lookup_in_baseline(doc: Dict[str, Any], query: str) -> List[Dict[str, Any]]:
             out.append(e)
         elif not is_hex and q in p:
             out.append(e)
-        if len(out) >= 200:
-            break
     return out
 
 def render_entry(e: Dict[str, Any]) -> None:
-    print(f"  │ {color(e.get('path', '?'), C.WHITE + C.BOLD)}")
+    print(f"  │ {color(plain(e.get('path', '?')), C.WHITE + C.BOLD)}")
     print(f"  │   type {e.get('type')}  mode {e.get('perm')} ({perm_string(_mode(e))})  "
           f"{e.get('owner')}:{e.get('group')} ({e.get('uid')}:{e.get('gid')})")
     print(f"  │   size {human_bytes(e.get('size', 0))}  inode {e.get('inode')}  nlink {e.get('nlink')}  "
@@ -67,7 +69,7 @@ def render_entry(e: Dict[str, Any]) -> None:
     if e.get("hash"):
         print(f"  │   hash {color(e['hash'], C.CYAN)}")
     if e.get("target") is not None and e.get("type") == "symlink":
-        print(f"  │   → {e.get('target')}")
+        print(f"  │   → {plain(e.get('target'))}")
     if e.get("caps"):
         print(f"  │   caps {', '.join(decode_capabilities(e['caps']))}")
     if e.get("error"):

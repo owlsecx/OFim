@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .colour_design_system import plain
+from .baseline_storage import UNTRUSTED
 from typing import Any, Dict, List
 
 from .baseline_storage import sig_badge
@@ -20,7 +22,7 @@ from .walker import human_bytes, iso_to_local
 def render_signature(status: str, msg: str) -> None:
     if status == "valid":
         ok(f"Baseline signature {sig_badge(status)} {msg}")
-    elif status in ("tampered", "wrong_key"):
+    elif status in UNTRUSTED:
         err(f"Baseline signature {sig_badge(status)} {msg}")
         warn("Treat every result below as untrusted — the reference itself may be forged.")
     else:
@@ -31,7 +33,7 @@ def render_summary(res: Dict[str, Any]) -> None:
     print(f"  │ Baseline   : {color(str(res.get('baseline')), C.CYAN)}  "
           f"{color('created ' + iso_to_local(res.get('baseline_created', '')), C.DIM)}")
     print(f"  │ Algorithm  : {res.get('algo')}")
-    print(f"  │ Roots      : {', '.join(res.get('roots', [])) or '-'}")
+    print(f"  │ Roots      : {plain(', '.join(res.get('roots', []))) or '-'}")
     if res.get("root_prefix"):
         print(f"  │ Root prefix: {res['root_prefix']}  {color('(paths mapped for rules)', C.DIM)}")
     print(f"  │ Objects    : {res.get('objects_baseline', 0):,} baseline → "
@@ -41,9 +43,15 @@ def render_summary(res: Dict[str, Any]) -> None:
         print(f"  │ Scan       : {ss.get('files', 0):,} files, {ss.get('dirs', 0):,} dirs, "
               f"{human_bytes(ss.get('bytes', 0))} in {ss.get('elapsed_s', 0)}s, "
               f"{ss.get('errors', 0)} errors")
+        for n, text in ((ss.get("not_hashed", 0), "file(s) without a hash (unreadable or above max_file_mb): only size and time are watched"),
+                        (res.get("hidden", 0), "object(s) of the baseline lie in folders that cannot be opened now"),
+                        (ss.get("excluded", 0), "object(s) left out by the exclusion patterns"),
+                        (ss.get("skipped_other_fs", 0), "folder(s) on other file systems not entered")):
+            if n:
+                print(f"  │ Not checked: {color(f'{n:,} {text}', C.ORANGE)}")
     cnt = res.get("counts", {})
     parts = [f"{change_label(k)}{color(str(v), C.WHITE + C.BOLD)}" for k, v in cnt.items() if v]
-    print(f"  │ Changes    : {len(res.get('changes', []))} objects")
+    print(f"  │ Changes    : {len(res.get('changes', []))} objects" + (f", {res['moved']} moved" if res.get("moved") else ""))
     for i in range(0, len(parts), 3):
         print("  │   " + "   ".join(parts[i:i + 3]))
     sv = res.get("severity_counts", {})
@@ -51,7 +59,13 @@ def render_summary(res: Dict[str, Any]) -> None:
         color(f"{s.upper()} {sv.get(s, 0)}", _SEV_COLOR[s]) for s in SEVERITIES))
     ms = res.get("max_severity", "none")
     if ms == "none":
-        print(f"  │ Verdict    : {color('✔ INTEGRITY INTACT — no changes', C.GREEN + C.BOLD)}")
+        blind = (ss.get("errors", 0) or 0) + (ss.get("not_hashed", 0) or 0) + res.get("hidden", 0)
+        if not res.get("objects_current"):
+            print(f"  │ Verdict    : {color('nothing was compared', C.ORANGE)}")
+        elif blind:
+            print(f"  │ Verdict    : {color('no changes in what could be read', C.ORANGE)}")
+        else:
+            print(f"  │ Verdict    : {color('✔ INTEGRITY INTACT — no changes', C.GREEN + C.BOLD)}")
     else:
         print(f"  │ Verdict    : {sev_label(ms)} {color('changes detected', C.WHITE)}")
 
@@ -64,13 +78,13 @@ def render_changes(changes: List[Dict[str, Any]], verbose: bool = True,
     shown = changes[:limit] if limit > 0 else changes
     for c in shown:
         print(f"  │ {sev_label(c['severity'])} {change_label(c['kind'])} "
-              f"{color(c['path'], C.WHITE)}")
+              f"{color(plain(c['path']), C.WHITE)}")
         if verbose:
             for ln in describe_change(c):
                 print(f"  │        {color(ln, C.DIM)}")
             for h in c.get("rules", []):
                 print(f"  │        {color('⚑ ' + h['id'], _SEV_COLOR.get(h['severity'], C.WHITE))} "
-                      f"{color(h['title'], C.WHITE)} {color('— ' + h['why'], C.DIM)}")
+                      f"{color(h['title'], C.WHITE)} {color('— ' + plain(h['why']), C.DIM)}")
     if limit and len(changes) > limit:
         hint(f"{len(changes) - limit} more change(s) not shown — export a report for all.")
 
@@ -104,7 +118,7 @@ def render_result(res: Dict[str, Any], floor: str = "info", verbose: bool = True
     if errs:
         section(f"Scan errors (first {min(len(errs), 8)} of {len(errs)})")
         for e in errs[:8]:
-            print(f"  │ {color(e['path'], C.DIM)} — {e['error']}")
+            print(f"  │ {color(plain(e['path']), C.DIM)} — {plain(e['error'])}")
 
 def render_posture(post: Dict[str, List[Dict[str, Any]]], limit: int = 15) -> None:
     labels = {
@@ -134,6 +148,6 @@ def render_posture(post: Dict[str, List[Dict[str, Any]]], limit: int = 15) -> No
             elif k == "unreadable":
                 extra = f"  ({e.get('error')})"
             print(f"  │ {color(perm_string(_mode(e)), clr)} {e.get('owner')}:{e.get('group')} "
-                  f"{color(e['path'], C.WHITE)}{color(extra, C.DIM)}")
+                  f"{color(plain(e['path']), C.WHITE)}{color(plain(extra), C.DIM)}")
         if len(items) > limit:
             print(f"  │ {color(f'… {len(items) - limit} more', C.DIM)}")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .colour_design_system import plain
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 import fnmatch
@@ -9,7 +10,7 @@ import sys
 import time
 
 from .colour_design_system import C, color, no_color, terminal_width
-from .config import CONFIG
+from .config import CONFIG, _APP_DIR
 from .hashing_engine import collect_entry
 
 # ═══════════════════════════════════════════════════════════════
@@ -42,12 +43,14 @@ class ScanStats:
         self.special = 0
         self.bytes = 0
         self.hashed = 0
+        self.unhashed = 0
         self.errors = 0
         self.excluded = 0
         self.skipped_fs = 0
         self.started = time.time()
         self.elapsed = 0.0
         self.error_samples: List[Tuple[str, str]] = []
+        self.closed_dirs: List[str] = []       # nobody could look into these
 
     def note_error(self, path: str, msg: str) -> None:
         self.errors += 1
@@ -57,7 +60,7 @@ class ScanStats:
     def as_dict(self) -> Dict[str, Any]:
         return {
             "files": self.files, "dirs": self.dirs, "symlinks": self.links,
-            "special": self.special, "bytes": self.bytes, "hashed": self.hashed,
+            "special": self.special, "bytes": self.bytes, "hashed": self.hashed, "not_hashed": self.unhashed,
             "errors": self.errors, "excluded": self.excluded,
             "skipped_other_fs": self.skipped_fs,
             "elapsed_s": round(self.elapsed, 3),
@@ -69,6 +72,7 @@ def walk_paths(roots: List[str], excludes: List[str], one_fs: bool = True,
     """Yield (path, lstat) for every object under each root. Never raises."""
     stats = stats or ScanStats()
     seen_dirs: set = set()
+    own = str(_APP_DIR)                         # changes with every run of this program
     for root in roots:
         root = norm_path(root)
         try:
@@ -103,9 +107,11 @@ def walk_paths(roots: List[str], excludes: List[str], one_fs: bool = True,
                 it = os.scandir(d)
             except PermissionError:
                 stats.note_error(d, "permission denied (directory)")
+                stats.closed_dirs.append(d)
                 continue
             except OSError as e:
                 stats.note_error(d, e.strerror or str(e))
+                stats.closed_dirs.append(d)
                 continue
             children: List[Tuple[str, os.stat_result]] = []
             with it:
@@ -118,6 +124,8 @@ def walk_paths(roots: List[str], excludes: List[str], one_fs: bool = True,
                         stats.note_error(d, e.strerror or str(e))
                         break
                     p = de.path
+                    if p == own:
+                        continue
                     if is_excluded(p, excludes_r):
                         stats.excluded += 1
                         continue
@@ -168,6 +176,8 @@ def scan(roots: List[str], algo: Optional[str] = None, excludes: Optional[List[s
             stats.bytes += ent.get("size", 0)
             if ent.get("hash"):
                 stats.hashed += 1
+            elif hash_content:
+                stats.unhashed += 1
         elif t == "dir":
             stats.dirs += 1
         elif t == "symlink":
@@ -180,7 +190,7 @@ def scan(roots: List[str], algo: Optional[str] = None, excludes: Optional[List[s
         if live and time.time() - last_draw > 0.1:
             last_draw = time.time()
             n = len(entries)
-            short = p if len(p) < 40 else "…" + p[-39:]
+            short = plain(p if len(p) < 40 else "…" + p[-39:])
             sys.stdout.write(f"\r  {color('⟳', C.CYAN)} {color(f'{n:>8,}', C.WHITE)} objects  "
                              f"{color(human_bytes(stats.bytes), C.DIM):>12}  {color(short, C.DIM)}"
                              + " " * 4)

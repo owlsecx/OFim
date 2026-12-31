@@ -25,8 +25,8 @@ from .ui_primitives import err, info, ok, print_header, section, warn
 
 
 _DEMO_FILES: Dict[str, Tuple[str, int]] = {
-    "etc/passwd":                       ("root:x:0:0:root:/root:/bin/bash\nowl:x:1000:1000::/home/owl:/bin/bash\n", 0o644),
-    "etc/shadow":                       ("root:*:19000:0:99999:7:::\nowl:$6$demo$hash:19000:0:99999:7:::\n", 0o640),
+    "etc/passwd":                       ("root:x:0:0:root:/root:/bin/bash\ndemo:x:1000:1000::/home/demo:/bin/bash\n", 0o644),
+    "etc/shadow":                       ("root:*:19000:0:99999:7:::\ndemo:$6$demo$hash:19000:0:99999:7:::\n", 0o640),
     "etc/hosts":                        ("127.0.0.1 localhost\n::1 localhost\n", 0o644),
     "etc/sudoers":                      ("root ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\n", 0o440),
     "etc/cron.d/backup":                ("0 3 * * * root /usr/local/bin/backup.sh\n", 0o644),
@@ -37,8 +37,8 @@ _DEMO_FILES: Dict[str, Tuple[str, int]] = {
     "usr/bin/tool":                     ("#!/bin/sh\necho tool\n", 0o755),
     "usr/local/bin/backup.sh":          ("#!/bin/sh\ntar czf /backup/etc.tgz /etc\n", 0o750),
     "lib/modules/demo/net.ko":          ("\x7fELF-demo-module\n", 0o644),
-    "home/owl/.ssh/authorized_keys":    ("ssh-ed25519 AAAAC3Nza-demo owl@laptop\n", 0o600),
-    "home/owl/.bashrc":                 ("alias ll='ls -l'\n", 0o644),
+    "home/demo/.ssh/authorized_keys":    ("ssh-ed25519 AAAAC3Nza-demo demo@laptop\n", 0o600),
+    "home/demo/.bashrc":                 ("alias ll='ls -l'\n", 0o644),
     "var/www/html/index.html":          ("<h1>demo</h1>\n", 0o644),
     "boot/vmlinuz-demo":                ("KERNEL-IMAGE-DEMO\n", 0o644),
     "opt/app/readme.txt":               ("unchanged file\n", 0o644),
@@ -82,8 +82,8 @@ def demo_mutate(root: Path) -> List[str]:
     do("append UID-0 user 'toor' to etc/passwd", backdoor_user)
 
     def sudoers() -> None:
-        _demo_write(root, "etc/sudoers.d/99-owl", "owl ALL=(ALL) NOPASSWD: ALL\n", 0o440)
-    do("drop etc/sudoers.d/99-owl (NOPASSWD)", sudoers)
+        _demo_write(root, "etc/sudoers.d/99-demo", "demo ALL=(ALL) NOPASSWD: ALL\n", 0o440)
+    do("drop etc/sudoers.d/99-demo (NOPASSWD)", sudoers)
     do("make etc/cron.d/backup world-writable (0666)",
        lambda: os.chmod(root / "etc/cron.d/backup", 0o666))
     do("set SUID on usr/bin/tool (4755)", lambda: os.chmod(root / "usr/bin/tool", 0o4755))
@@ -93,7 +93,7 @@ def demo_mutate(root: Path) -> List[str]:
     do("add hidden executable bin/.kworker", hidden)
 
     def keys() -> None:
-        with open(root / "home/owl/.ssh/authorized_keys", "a", encoding="utf-8") as f:
+        with open(root / "home/demo/.ssh/authorized_keys", "a", encoding="utf-8") as f:
             f.write("ssh-rsa AAAAB3Nza-attacker evil@c2\n")
     do("append attacker key to authorized_keys", keys)
 

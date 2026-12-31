@@ -52,7 +52,7 @@ CHANGE_TYPES: Dict[str, Tuple[str, str]] = {
     "symlink":     ("RETARGET",    C.ORANGE),
     "inode":       ("INODE",       C.YELLOW),
     "metadata":    ("META",        C.BLUE),
-    "unreadable":  ("UNREADABLE",  C.DIM),
+    "unreadable":  ("UNCHECKED",   C.DIM),
 }
 
 def change_label(kind: str) -> str:

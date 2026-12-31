@@ -49,13 +49,14 @@ _DEFAULT_CONFIG: Dict[str, Any] = {
     "severity_floor":  "info",
     "fail_on":         "high",
     "ignore_mtime":    False,
-    "ignore_atime":    True,
     "track_ctime":     False,
     "history_keep":    500,
     "save_dir":        str(_APP_DIR),
     "clipboard":       True,
     "default_baseline": "default",
 }
+
+CONFIG_PROBLEMS: List[str] = []
 
 def load_config() -> Dict[str, Any]:
     cfg = dict(_DEFAULT_CONFIG)
@@ -65,16 +66,21 @@ def load_config() -> Dict[str, Any]:
         if _CONFIG_FILE.exists():
             with open(_CONFIG_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, dict):
-                for k, v in data.items():
-                    if k in cfg and isinstance(v, type(cfg[k])):
-                        cfg[k] = v
-                    elif k in cfg and isinstance(cfg[k], float) and isinstance(v, int):
-                        cfg[k] = float(v)
-    except (OSError, ValueError):
-        pass
-    if cfg.get("hash_algo") not in HASH_ALGOS:
-        cfg["hash_algo"] = "sha256"
+            if not isinstance(data, dict):
+                raise ValueError("an object with settings is expected")
+            for k, v in data.items():
+                if k == "ignore_atime":         # of version 1, had no effect
+                    continue
+                if k not in cfg:
+                    CONFIG_PROBLEMS.append(f"unknown setting: {k}")
+                elif (type(v) is not type(cfg[k]) or type(v) is int and v < 0 or isinstance(v, list) and not all(isinstance(x, str) for x in v)
+                      or k == "hash_algo" and v not in HASH_ALGOS
+                      or k in ("severity_floor", "fail_on") and v not in ("critical", "high", "medium", "low", "info", "never")):
+                    CONFIG_PROBLEMS.append(f"{k}: {v!r} cannot be used, {cfg[k]!r} is")
+                else:
+                    cfg[k] = v
+    except (OSError, ValueError) as e:
+        CONFIG_PROBLEMS.append(f"{_CONFIG_FILE} not read, defaults are used: {e}")
     return cfg
 
 def save_config(cfg: Dict[str, Any]) -> bool:

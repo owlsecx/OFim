@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .ui_primitives import warn
 from typing import Any, Dict, List, Optional
 import json
 import os
@@ -18,7 +19,7 @@ from .walker import iso_now, iso_to_local
 
 def history_record(event: str, result: Optional[Dict[str, Any]] = None,
                    **extra: Any) -> None:
-    """Append one event to ~/OFim/history.jsonl (best-effort, never raises)."""
+    """Append one event to ~/OFim/history.jsonl; says so if that fails."""
     rec: Dict[str, Any] = {"ts": iso_now(), "event": event}
     if result is not None:
         rec.update(
@@ -35,14 +36,14 @@ def history_record(event: str, result: Optional[Dict[str, Any]] = None,
     try:
         _APP_DIR.mkdir(parents=True, exist_ok=True)
         with open(_HISTORY_FILE, "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+            f.write(json.dumps(rec, default=str) + "\n")
         try:
             os.chmod(_HISTORY_FILE, 0o600)
         except OSError:
             pass
         history_trim(int(CONFIG.get("history_keep", 500)))
-    except OSError:
-        pass
+    except OSError as e:
+        warn(f"Not written to the history: {e}")
 
 def history_load(limit: int = 0, baseline: Optional[str] = None) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .colour_design_system import plain
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import hmac
@@ -136,7 +137,9 @@ def module_quick() -> None:
     if top:
         section(f"High / critical ({len(top)})")
         for c in top[:15]:
-            print(f"  │ {sev_label(c['severity'])} {change_label(c['kind'])} {c['path']}")
+            print(f"  │ {sev_label(c['severity'])} {change_label(c['kind'])} {plain(c['path'])}")
+        if len(top) > 15:
+            hint(f"{len(top) - 15} more, see the integrity check.")
 
 def module_paths() -> None:
     while True:
@@ -271,7 +274,7 @@ def module_baselines() -> None:
             if ch == "R":
                 good, msg = resign_baseline(path)
                 (ok if good else err)(msg)
-                if not good and "tampered" in msg and confirm("Force re-sign anyway?", False):
+                if not good and "refusing" in msg and confirm("Force re-sign anyway?", False):
                     good, msg = resign_baseline(path, force=True)
                     (ok if good else err)(msg)
                 continue
@@ -295,6 +298,8 @@ def module_baselines() -> None:
                 section(f"Matches ({len(hits)})")
                 for e in hits[:40]:
                     render_entry(e)
+                if len(hits) > 40:
+                    hint(f"{len(hits) - 40} more not shown.")
         elif ch == "V":
             key = load_key(create=False)
             section("Signature verification")
@@ -328,7 +333,7 @@ def module_accept() -> None:
     if not ch:
         ok("Nothing to accept — baseline matches the system."); return
     for i, c in enumerate(ch[:100], 1):
-        print(f"  {color(f'[{i}]', C.GREEN)} {sev_label(c['severity'])} {change_label(c['kind'])} {c['path']}")
+        print(f"  {color(f'[{i}]', C.GREEN)} {sev_label(c['severity'])} {change_label(c['kind'])} {plain(c['path'])}")
     if len(ch) > 100:
         hint(f"{len(ch) - 100} more not listed.")
     print()
@@ -409,17 +414,16 @@ def module_history() -> None:
             ok("History cleared.")
     elif ch == "D" and recs:
         v = ask(f"Entry number 1-{len(recs)} (1 = oldest shown)", str(len(recs)))
-        try:
-            r = recs[int(v) - 1]
-        except (ValueError, IndexError):
+        if not v.isdigit() or not 1 <= int(v) <= len(recs):
             err("Invalid entry."); return
+        r = recs[int(v) - 1]
         section(f"{r.get('event')} @ {iso_to_local(r.get('ts', ''))}")
         for k, val in r.items():
             if k == "top":
                 continue
             print(f"  │ {k:<13} {val}")
         for t in r.get("top", []):
-            print(f"  │   {sev_label(t['severity'])} {change_label(t['kind'])} {t['path']}")
+            print(f"  │   {sev_label(t['severity'])} {change_label(t['kind'])} {plain(t['path'])}")
 
 def module_rules() -> None:
     print_header("Detection Rules")
@@ -473,7 +477,7 @@ def module_key() -> None:
         if not new:
             err("Key generation failed."); return
         for p in valid:
-            good, msg = resign_baseline(p, new)
+            good, msg = resign_baseline(p, new, force=True)      # verified with the old key above
             (ok if good else err)(f"{p.stem}: {msg}")
         ok(f"Key rotated {key_id(old)} → {key_id(new)} (old key saved as {kp.name}.old)")
         history_record("key-rotate", None, old=key_id(old), new=key_id(new))
@@ -483,7 +487,7 @@ def module_settings() -> None:
         print_header("Settings")
         keys = [k for k in _DEFAULT_CONFIG if k not in ("paths", "excludes")]
         for i, k in enumerate(keys, 1):
-            print(f"  {color(f'[{i}]', C.GREEN)}  {k:<17} {color(str(CONFIG[k])[:60], C.CYAN)}")
+            print(f"  {color(f'[{i}]', C.GREEN)}  {k:<17} {color(str(CONFIG[k]), C.CYAN)}")
         print(f"  {color('[R]', C.YELLOW)}  Reset defaults")
         print(f"  {color('[B]', C.RED)}  Back")
         ch = ask("Choose").upper()

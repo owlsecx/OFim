@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .colour_design_system import plain
 from typing import Any, Dict, List
 
 from .hashing_engine import decode_capabilities, perm_string
@@ -29,6 +30,12 @@ def describe_change(c: Dict[str, Any]) -> List[str]:
     elif k == "removed":
         lines.append(f"was {o.get('type')} {o.get('perm')} {o.get('owner')}:{o.get('group')} "
                      f"{human_bytes(o.get('size', 0))}")
+    if c.get("moved_from"):
+        lines.append(f"same content was at {c['moved_from']}")
+    if c.get("moved_to"):
+        lines.append(f"same content is now at {c['moved_to']}")
+    if "unreadable" in c["kinds"]:
+        lines.append("content could not be compared: " + str(n.get("error") or o.get("error") or "no hash in the baseline"))
     for f, (a, b) in (c.get("diff") or {}).items():
         if f in ("uid", "gid"):
             continue
@@ -51,9 +58,9 @@ def describe_change(c: Dict[str, Any]) -> List[str]:
             lines.append(f"read error: {b}")
         else:
             lines.append(f"{f:<5} {a} → {b}")
-    return lines
+    return [plain(x) for x in lines]
 
 def change_summary_line(c: Dict[str, Any]) -> str:
     kinds = ",".join(c["kinds"])
     rules = ",".join(h["id"] for h in c.get("rules", []))
-    return f"[{c['severity'].upper()}] {c['kind'].upper():<11} {c['path']}  ({kinds}{'; ' + rules if rules else ''})"
+    return f"[{c['severity'].upper()}] {c['kind'].upper():<11} {plain(c['path'])}  ({kinds}{'; ' + rules if rules else ''})"
